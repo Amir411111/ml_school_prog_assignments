@@ -1,0 +1,56 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+def pca_eigh(X):
+    S = X.T @ X / len(X)
+    lam, Q = np.linalg.eigh(S)
+    return lam[::-1], Q[:, ::-1]
+
+def pca_svd(X):
+    U, s, Vt = np.linalg.svd(X, full_matrices=False)
+    return s ** 2 / len(X), Vt.T
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    C = np.array([[3.0, 1.5], [1.5, 1.0]])
+    X = rng.multivariate_normal([2, -1], C, size=500)
+    mean = X.mean(axis=0)
+    Xc = X - mean
+
+    lam, Q = pca_eigh(Xc)
+    lam2, V = pca_svd(Xc)
+    print("eigenvalues of S:", lam)
+    print("sigma^2 / N:", lam2)
+    print("same directions up to sign:", np.allclose(np.abs(Q), np.abs(V)))
+    lamC, QC = np.linalg.eigh(C)
+    print("eigenvalues of C:", lamC[::-1])
+    print("eigenvectors of C:\n", QC[:, ::-1])
+    print("eigenvectors of S:\n", Q)
+    # The eigenvalues and eigenvectors of S are close to those of C, but not equal,
+    # since S is estimated from 500 samples.
+    print("variance explained by PC1:", lam[0] / lam.sum())
+
+    plt.scatter(X[:, 0], X[:, 1], s=5)
+    for i in range(2):
+        d = np.sqrt(lam[i]) * Q[:, i]
+        plt.arrow(mean[0], mean[1], d[0], d[1], color="red", width=0.03)
+    plt.axis("equal")
+    plt.show()
+
+    q1 = Q[:, 0]
+    P = np.outer(Xc @ q1, q1)
+    err = np.mean(np.sum((Xc - P) ** 2, axis=1))
+    print("average reconstruction error:", err, "lambda_2:", lam[1])
+    plt.scatter(X[:, 0], X[:, 1], s=5)
+    plt.scatter(P[:, 0] + mean[0], P[:, 1] + mean[1], s=5)
+    plt.axis("equal")
+    plt.show()
+
+    Y = rng.normal(size=(500, 2)) @ rng.normal(size=(2, 10))
+    Y = Y + 0.05 * rng.normal(size=(500, 10))
+    lam10, _ = pca_eigh(Y - Y.mean(axis=0))
+    print("10 eigenvalues:", np.round(lam10, 4))
+    plt.semilogy(range(1, 11), lam10, "o-")
+    plt.show()
+    # Only 2 eigenvalues are large, the other 8 are about 0.0025 = 0.05^2 (the noise),
+    # so the data is essentially 2-dimensional.
